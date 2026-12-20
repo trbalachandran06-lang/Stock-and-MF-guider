@@ -174,7 +174,7 @@ if not st.session_state["logged_in"]:
                 save_visitor(v_name, v_occupation, v_email, v_contact)
                 st.session_state["logged_in"] = True
                 st.session_state["visitor_name"] = v_name.strip()
-                #st.rerun()
+                st.rerun()
 
     show_footer()
     st.stop()
