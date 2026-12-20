@@ -4,7 +4,9 @@ from datetime import datetime
 import streamlit as st
 import pandas as pd
 import numpy as np
-import plotly.express as px
+import plotly.express as px\
+import gspread
+from google.oauth2.service_account import Credentials
 
 # --- FOLDERS & VISITOR LOG FILE ---
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -80,69 +82,40 @@ st.markdown(
 
 # --- VISITOR LOG HELPER (NO DUPLICATES + AUTO-WIDTH EXCEL + STRING & LOCK FIX) ---
 def save_visitor(name: str, occupation: str, email: str, contact: str):
-    """Updates login date if visitor already exists; otherwise adds a new row. Handles locked Excel files."""
-    os.makedirs(os.path.dirname(VISITOR_LOG_FILE), exist_ok=True)
-    columns = ["S.No", "Visited Date & Time", "Name", "Occupation", "Email", "Contact Number"]
-
-    if os.path.exists(VISITOR_LOG_FILE):
-        try:
-            df = pd.read_excel(VISITOR_LOG_FILE, engine="openpyxl", dtype={"Contact Number": str})
-        except PermissionError:
-            st.warning("Could not read/update visitors.xlsx because it is open in Excel. Close the file to save logins.")
-            return
-        for col in columns:
-            if col not in df.columns:
-                df[col] = ""
-        df = df[columns]
-        for col in ["Visited Date & Time", "Name", "Occupation", "Email", "Contact Number"]:
-            df[col] = df[col].fillna("").astype(str)
-    else:
-        df = pd.DataFrame(columns=columns)
-
-    now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    clean_name = name.strip()
-    clean_email = email.strip()
-
-    # Check if visitor already exists (match by Email or Name, case-insensitive)
-    match_mask = (
-        df["Email"].astype(str).str.strip().str.lower() == clean_email.lower()
-    ) | (
-        df["Name"].astype(str).str.strip().str.lower() == clean_name.lower()
-    )
-
-    if match_mask.any():
-        # Update only the existing row's login date & latest details
-        idx = df[match_mask].index[0]
-        df.at[idx, "Visited Date & Time"] = now_str
-        df.at[idx, "Occupation"] = occupation.strip()
-        df.at[idx, "Email"] = clean_email
-        df.at[idx, "Contact Number"] = contact.strip()
-    else:
-        # New visitor -> append with next serial number
-        new_row = pd.DataFrame([{
-            "S.No": len(df) + 1,
-            "Visited Date & Time": now_str,
-            "Name": clean_name,
-            "Occupation": occupation.strip(),
-            "Email": clean_email,
-            "Contact Number": contact.strip(),
-        }])
-        df = pd.concat([df, new_row], ignore_index=True)
-
-    # Save to Excel and auto-fit column widths so the date is clearly visible (never ###)
+    """Saves visitor details to Google Sheets without duplicates."""
     try:
-        with pd.ExcelWriter(VISITOR_LOG_FILE, engine="openpyxl") as writer:
-            df.to_excel(writer, index=False, sheet_name="Visitors")
-            worksheet = writer.sheets["Visitors"]
-            for col_idx, col_name in enumerate(df.columns, start=1):
-                col_letter = worksheet.cell(row=1, column=col_idx).column_letter
-                max_len = max(
-                    len(str(col_name)),
-                    df[col_name].astype(str).map(len).max() if not df.empty else 0,
-                )
-                worksheet.column_dimensions[col_letter].width = max_len + 4
-    except PermissionError:
-        st.warning("Could not update visitors.xlsx because it is open in Excel. Close the file to save future logins.")
+        scopes = ["https://www.googleapis.com/auth/spreadsheets"]
+        creds = Credentials.from_service_account_info(
+            st.secrets["gcp_service_account"], scopes=scopes
+        )
+        client = gspread.authorize(creds)
+        sheet = client.open_by_key(st.secrets["sheet_id"]).sheet1
+
+        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        clean_name = name.strip()
+        clean_email = email.strip()
+        clean_contact = contact.strip()
+
+        records = sheet.get_all_values()
+        # Check if visitor already exists (skip header row)
+        found_row = None
+        for i, row in enumerate(records[1:], start=2):
+            existing_name = row[2].strip().lower() if len(row) > 2 else ""
+            existing_email = row[4].strip().lower() if len(row) > 4 else ""
+            if existing_email == clean_email.lower() or existing_name == clean_name.lower():
+                found_row = i
+                break
+
+        if found_row:
+            sheet.update(
+                f"B{found_row}:F{found_row}",
+                [[now_str, clean_name, occupation.strip(), clean_email, clean_contact]],
+            )
+        else:
+            sno = max(1, len(records))
+            sheet.append_row([sno, now_str, clean_name, occupation.strip(), clean_email, clean_contact])
+    except Exception as e:
+        st.warning(f"Visitor log could not be updated right now: {e}")
 
 # --- FOOTER HELPER ---
 def show_footer():
