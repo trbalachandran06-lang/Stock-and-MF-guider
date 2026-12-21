@@ -1,3 +1,5 @@
+import gspread
+from google.oauth2.service_account import Credentials
 import os
 import glob
 from datetime import datetime
@@ -5,8 +7,7 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import plotly.express as px
-import gspread
-from google.oauth2.service_account import Credentials
+
 
 # --- FOLDERS & VISITOR LOG FILE ---
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -97,7 +98,6 @@ def save_visitor(name: str, occupation: str, email: str, contact: str):
         clean_contact = contact.strip()
 
         records = sheet.get_all_values()
-        # Check if visitor already exists (skip header row)
         found_row = None
         for i, row in enumerate(records[1:], start=2):
             existing_name = row[2].strip().lower() if len(row) > 2 else ""
@@ -114,9 +114,10 @@ def save_visitor(name: str, occupation: str, email: str, contact: str):
         else:
             sno = max(1, len(records))
             sheet.append_row([sno, now_str, clean_name, occupation.strip(), clean_email, clean_contact])
+        return True
     except Exception as e:
-        st.warning(f"Visitor log could not be updated right now: {e}")
-
+        st.error(f"Could not save to Google Sheets ({type(e).__name__}): {repr(e)}")
+        return False
 # --- FOOTER HELPER ---
 def show_footer():
     st.markdown(
@@ -171,11 +172,10 @@ if not st.session_state["logged_in"]:
             elif not v_contact.strip().replace("+", "").replace("-", "").replace(" ", "").isdigit():
                 st.error("Please enter a valid contact number.")
             else:
-                save_visitor(v_name, v_occupation, v_email, v_contact)
-                st.session_state["logged_in"] = True
-                st.session_state["visitor_name"] = v_name.strip()
-                st.rerun()
-
+                if save_visitor(v_name, v_occupation, v_email, v_contact):
+                    st.session_state["logged_in"] = True
+                    st.session_state["visitor_name"] = v_name.strip()
+                    st.rerun()
     show_footer()
     st.stop()
 
