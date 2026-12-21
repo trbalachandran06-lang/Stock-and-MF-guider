@@ -93,7 +93,8 @@ def save_visitor(name: str, occupation: str, email: str, contact: str):
         client = gspread.authorize(creds)
         sheet = client.open_by_key(st.secrets["sheet_id"]).sheet1
 
-        now_str = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        ist = timezone(timedelta(hours=5, minutes=30))
+        now_str = datetime.now(ist).strftime("%Y-%m-%d %H:%M:%S")
         clean_name = name.strip()
         clean_email = email.strip()
         clean_contact = contact.strip()
