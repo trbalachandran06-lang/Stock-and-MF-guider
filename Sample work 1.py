@@ -8,6 +8,35 @@ import pandas as pd
 import numpy as np
 import plotly.express as px
 from datetime import datetime, timedelta, timezone
+import yfinance as yf
+from mftool import Mftool
+
+# --- LIVE INDIAN STOCK DATA (NSE/BSE) ---
+@st.cache_data(ttl=3600)  # Refreshes every 1 hour
+def fetch_stock_data(ticker: str, period: str = "1y"):
+    """Fetches daily historical prices for an NSE/BSE ticker (e.g., 'TCS.NS')."""
+    df = yf.download(ticker, period=period, interval="1d", multi_level_index=False, progress=False)
+    if not df.empty:
+        df = df.reset_index()
+        latest_price = round(float(df["Close"].iloc[-1]), 2)
+        return df, latest_price
+    return pd.DataFrame(), None
+
+# --- LIVE INDIAN MUTUAL FUND NAV (AMFI) ---
+@st.cache_data(ttl=21600)  # Refreshes every 6 hours (NAV updates once daily)
+def fetch_mf_data(scheme_code: str):
+    """Fetches the latest NAV and full daily history using an AMFI scheme code."""
+    mf = Mftool()
+    quote = mf.get_scheme_quote(scheme_code)
+    hist_df = mf.get_scheme_historical_nav(scheme_code, as_Dataframe=True)
+    if hist_df is not None and not hist_df.empty:
+        hist_df = hist_df.reset_index()
+        hist_df.rename(columns={"index": "Date", "nav": "NAV"}, inplace=True)
+        hist_df["Date"] = pd.to_datetime(hist_df["Date"], format="%d-%m-%Y", errors="coerce")
+        hist_df["NAV"] = pd.to_numeric(hist_df["NAV"], errors="coerce")
+        hist_df = hist_df.dropna().sort_values("Date")
+        return quote, hist_df
+    return None, pd.DataFrame()
 
 
 # --- FOLDERS & VISITOR LOG FILE ---
@@ -513,5 +542,6 @@ with tab_explorer:
         use_container_width=True,
         hide_index=True,
     )
+    
 
 show_footer()
