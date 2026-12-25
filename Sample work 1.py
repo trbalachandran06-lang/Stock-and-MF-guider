@@ -186,7 +186,14 @@ if not st.session_state["logged_in"]:
 # =========================================================
 with st.sidebar:
     st.success(f"Welcome, **{st.session_state['visitor_name']}**!")
-    section = st.radio("Choose Market", ["Stocks (NSE / BSE)", "Mutual Funds (AMFI)"])
+    section = st.radio(
+        "Choose Market",
+        [
+            "Stocks (NSE / BSE)",
+            "Mutual Funds (AMFI)",
+            "Live Price Summary & Graphs",
+        ],
+    )
     if st.button("Log out"):
         st.session_state["logged_in"] = False
         st.session_state["visitor_name"] = ""
@@ -194,139 +201,214 @@ with st.sidebar:
 
 st.title("📊 Live Stock & Mutual Fund Dashboard")
 
-# --- STOCKS SECTION ---
+# --- SECTION 1: STOCKS (ORIGINAL ORDER) ---
 if section == "Stocks (NSE / BSE)":
     st.subheader("Live Indian Stock Tracker")
 
-    col1, col2 = st.columns([3, 1])
+    col1, col2, col3 = st.columns([2, 1, 1])
     with col1:
-        selected_stocks = st.multiselect(
-            "Choose one or more Nifty 50 Stocks:",
-            options=NIFTY_50,
-            default=["TCS", "RELIANCE"],
+        symbol = st.text_input(
+            "Enter NSE/BSE Symbol (e.g., TCS, RELIANCE, INFY, HDFCBANK)", value="TCS"
         )
     with col2:
-        period = st.selectbox("Chart Period", ["1mo", "3mo", "6mo", "1y", "2y", "5y"], index=3)
+        exchange = st.selectbox("Exchange", ["NSE (.NS)", "BSE (.BO)"])
+    with col3:
+        period = st.selectbox("Time Period", ["1mo", "3mo", "6mo", "1y", "2y", "5y"], index=3)
 
-    if selected_stocks:
-        st.markdown("### Prices of Your Selected Stocks")
-        price_rows = []
-        stock_dfs = {}
+    suffix = ".NS" if "NSE" in exchange else ".BO"
+    ticker = f"{symbol.strip().upper()}{suffix}"
 
-        with st.spinner("Fetching latest prices for your selected stocks..."):
-            for sym in selected_stocks:
-                ticker = f"{sym}.NS"
-                df, latest, prev = fetch_stock_data(ticker, period=period)
-                if not df.empty and latest is not None:
-                    change = round(latest - prev, 2)
-                    pct = round((change / prev) * 100, 2) if prev else 0.0
-                    last_date = pd.to_datetime(df["Date"].iloc[-1]).strftime("%d-%b-%Y")
-                    price_rows.append({
-                        "Stock": sym,
-                        "Ticker": ticker,
-                        "Latest Price (₹)": latest,
-                        "Change (₹)": change,
-                        "Change (%)": f"{pct:+.2f}%",
-                        "Last Updated": last_date,
-                    })
-                    stock_dfs[sym] = df
+    if st.button("Fetch Live Stock Data", type="primary") or symbol:
+        with st.spinner(f"Fetching live data for {ticker}..."):
+            df, latest, prev = fetch_stock_data(ticker, period=period)
 
-        if price_rows:
-            summary_df = pd.DataFrame(price_rows)
-            st.dataframe(summary_df, use_container_width=True, hide_index=True)
+        if not df.empty and latest is not None:
+            change = round(latest - prev, 2)
+            pct = round((change / prev) * 100, 2) if prev else 0.0
 
-            cols = st.columns(min(len(price_rows), 4))
-            for i, row in enumerate(price_rows):
-                cols[i % len(cols)].metric(
-                    label=row["Stock"],
-                    value=f"₹{row['Latest Price (₹)']:,.2f}",
-                    delta=f"{row['Change (₹)']:+.2f} ({row['Change (%)']})",
-                )
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Latest Close Price", f"₹{latest:,.2f}", f"{change:+.2f} ({pct:+.2f}%)")
+            m2.metric("Period High", f"₹{df['High'].max():,.2f}")
+            m3.metric("Period Low", f"₹{df['Low'].min():,.2f}")
 
-            st.markdown("---")
-            chart_choice = st.selectbox("View Trend Chart For:", list(stock_dfs.keys()))
             fig = px.line(
-                stock_dfs[chart_choice],
+                df,
                 x="Date",
                 y="Close",
-                title=f"{chart_choice} ({chart_choice}.NS) — Closing Price ({period})",
+                title=f"{ticker} Closing Price ({period})",
                 labels={"Close": "Price (₹)", "Date": "Date"},
             )
             st.plotly_chart(fig, use_container_width=True)
 
-            with st.expander(f"View Recent Price Table for {chart_choice}"):
-                st.dataframe(
-                    stock_dfs[chart_choice].sort_values("Date", ascending=False).head(30),
-                    use_container_width=True,
-                )
+            with st.expander("View Recent Price Table"):
+                st.dataframe(df.sort_values("Date", ascending=False).head(30), use_container_width=True)
         else:
-            st.warning("Could not fetch price data for the selected stocks right now.")
-    else:
-        st.info("Select at least one stock above to see its latest price.")
+            st.warning(f"No data found for **{ticker}**. Check the ticker spelling and try again.")
 
-# --- MUTUAL FUNDS SECTION ---
-else:
+# --- SECTION 2: MUTUAL FUNDS (ORIGINAL ORDER) ---
+elif section == "Mutual Funds (AMFI)":
     st.subheader("Live Indian Mutual Fund (AMFI) Tracker")
 
-    selected_mfs = st.multiselect(
-        "Choose one or more Mutual Funds:",
-        options=list(MUTUAL_FUNDS.keys()),
-        default=["Parag Parikh Flexi Cap", "UTI Nifty 50 Index"],
+    mf_query = st.text_input(
+        "Enter AMFI Scheme Code (e.g., 120503 for Axis Bluechip, 119551 for SBI Bluechip)",
+        value="120503",
     )
 
-    if selected_mfs:
-        st.markdown("### Latest NAV of Your Selected Mutual Funds")
-        mf_rows = []
-        mf_dfs = {}
+    if st.button("Fetch Live Mutual Fund Data", type="primary") or mf_query:
+        with st.spinner(f"Fetching NAV history for scheme {mf_query.strip()}..."):
+            quote, hist_df = fetch_mf_data(mf_query.strip())
 
-        with st.spinner("Fetching latest NAVs for your selected Mutual Funds..."):
-            for mf_name in selected_mfs:
-                code = MUTUAL_FUNDS[mf_name]
-                quote, hist_df = fetch_mf_data(code)
-                if quote and not hist_df.empty:
-                    latest_nav = round(float(quote.get("nav", hist_df["NAV"].iloc[-1])), 4)
-                    last_updated = quote.get(
-                        "last_updated", hist_df["Date"].iloc[-1].strftime("%d-%b-%Y")
-                    )
-                    mf_rows.append({
-                        "Mutual Fund": mf_name,
-                        "Scheme Code": code,
-                        "Latest NAV (₹)": latest_nav,
-                        "Last Updated": last_updated,
-                    })
-                    mf_dfs[mf_name] = hist_df
+        if quote and not hist_df.empty:
+            scheme_name = quote.get("scheme_name", f"Scheme {mf_query}")
+            latest_nav = float(quote.get("nav", hist_df["NAV"].iloc[-1]))
+            last_updated = quote.get("last_updated", str(hist_df["Date"].iloc[-1].date()))
 
-        if mf_rows:
-            st.dataframe(pd.DataFrame(mf_rows), use_container_width=True, hide_index=True)
+            st.markdown(f"### {scheme_name}")
+            m1, m2, m3 = st.columns(3)
+            m1.metric("Latest NAV", f"₹{latest_nav:,.4f}")
+            m2.metric("Last Updated", last_updated)
+            m3.metric("Records Loaded", f"{len(hist_df):,}")
 
-            cols = st.columns(min(len(mf_rows), 4))
-            for i, row in enumerate(mf_rows):
-                cols[i % len(cols)].metric(
-                    label=row["Mutual Fund"],
-                    value=f"₹{row['Latest NAV (₹)']:,.4f}",
-                    delta=f"As of {row['Last Updated']}",
-                    delta_color="off",
-                )
-
-            st.markdown("---")
-            chart_choice = st.selectbox("View NAV History For:", list(mf_dfs.keys()))
             fig = px.line(
-                mf_dfs[chart_choice],
+                hist_df,
                 x="Date",
                 y="NAV",
-                title=f"{chart_choice} — Historical NAV",
+                title=f"{scheme_name} — Historical NAV",
                 labels={"NAV": "NAV (₹)", "Date": "Date"},
             )
             st.plotly_chart(fig, use_container_width=True)
 
-            with st.expander(f"View Recent NAV Table for {chart_choice}"):
+            with st.expander("View Recent NAV Table"):
                 st.dataframe(
-                    mf_dfs[chart_choice].sort_values("Date", ascending=False).head(30),
+                    hist_df.sort_values("Date", ascending=False).head(30),
                     use_container_width=True,
                 )
         else:
-            st.warning("Could not fetch NAV data for the selected mutual funds right now.")
-    else:
-        st.info("Select at least one mutual fund above to see its latest NAV.")
+            st.warning("Could not fetch data for that AMFI scheme code. Double-check the code and try again.")
+
+# --- SECTION 3: EXTRA PAGE — LIVE PRICE SUMMARY & GRAPHS ---
+else:
+    st.subheader("Live Price Summary & Comparison Graphs")
+    tab_stocks, tab_mfs = st.tabs(["Selected Stocks", "Selected Mutual Funds"])
+
+    # Tab 1: Multiple Nifty 50 Stocks
+    with tab_stocks:
+        col1, col2 = st.columns([3, 1])
+        with col1:
+            selected_stocks = st.multiselect(
+                "Choose one or more Nifty 50 Stocks:",
+                options=NIFTY_50,
+                default=["TCS", "RELIANCE"],
+            )
+        with col2:
+            period = st.selectbox(
+                "Chart Period", ["1mo", "3mo", "6mo", "1y", "2y", "5y"], index=3, key="summary_period"
+            )
+
+        if selected_stocks:
+            st.markdown("### Prices of Your Selected Stocks")
+            price_rows = []
+            stock_dfs = {}
+
+            with st.spinner("Fetching latest prices for your selected stocks..."):
+                for sym in selected_stocks:
+                    ticker = f"{sym}.NS"
+                    df, latest, prev = fetch_stock_data(ticker, period=period)
+                    if not df.empty and latest is not None:
+                        change = round(latest - prev, 2)
+                        pct = round((change / prev) * 100, 2) if prev else 0.0
+                        last_date = pd.to_datetime(df["Date"].iloc[-1]).strftime("%d-%b-%Y")
+                        price_rows.append({
+                            "Stock": sym,
+                            "Ticker": ticker,
+                            "Latest Price (₹)": latest,
+                            "Change (₹)": change,
+                            "Change (%)": f"{pct:+.2f}%",
+                            "Last Updated": last_date,
+                        })
+                        stock_dfs[sym] = df
+
+            if price_rows:
+                st.dataframe(pd.DataFrame(price_rows), use_container_width=True, hide_index=True)
+
+                cols = st.columns(min(len(price_rows), 4))
+                for i, row in enumerate(price_rows):
+                    cols[i % len(cols)].metric(
+                        label=row["Stock"],
+                        value=f"₹{row['Latest Price (₹)']:,.2f}",
+                        delta=f"{row['Change (₹)']:+.2f} ({row['Change (%)']})",
+                    )
+
+                st.markdown("---")
+                chart_choice = st.selectbox("View Trend Chart For:", list(stock_dfs.keys()), key="stock_chart_pick")
+                fig = px.line(
+                    stock_dfs[chart_choice],
+                    x="Date",
+                    y="Close",
+                    title=f"{chart_choice} ({chart_choice}.NS) — Closing Price ({period})",
+                    labels={"Close": "Price (₹)", "Date": "Date"},
+                )
+                st.plotly_chart(fig, use_container_width=True)
+            else:
+                st.warning("Could not fetch price data for the selected stocks right now.")
+        else:
+            st.info("Select at least one stock above to see its latest price and graph.")
+
+    # Tab 2: Multiple Mutual Funds
+    with tab_mfs:
+        selected_mfs = st.multiselect(
+            "Choose one or more Mutual Funds:",
+            options=list(MUTUAL_FUNDS.keys()),
+            default=["Parag Parikh Flexi Cap", "UTI Nifty 50 Index"],
+        )
+
+        if selected_mfs:
+            st.markdown("### Latest NAV of Your Selected Mutual Funds")
+            mf_rows = []
+            mf_dfs = {}
+
+            with st.spinner("Fetching latest NAVs for your selected Mutual Funds..."):
+                for mf_name in selected_mfs:
+                    code = MUTUAL_FUNDS[mf_name]
+                    quote, hist_df = fetch_mf_data(code)
+                    if quote and not hist_df.empty:
+                        latest_nav = round(float(quote.get("nav", hist_df["NAV"].iloc[-1])), 4)
+                        last_updated = quote.get(
+                            "last_updated", hist_df["Date"].iloc[-1].strftime("%d-%b-%Y")
+                        )
+                        mf_rows.append({
+                            "Mutual Fund": mf_name,
+                            "Scheme Code": code,
+                            "Latest NAV (₹)": latest_nav,
+                            "Last Updated": last_updated,
+                        })
+                        mf_dfs[mf_name] = hist_df
+
+            if mf_rows:
+                st.dataframe(pd.DataFrame(mf_rows), use_container_width=True, hide_index=True)
+
+                cols = st.columns(min(len(mf_rows), 4))
+                for i, row in enumerate(mf_rows):
+                    cols[i % len(cols)].metric(
+                        label=row["Mutual Fund"],
+                        value=f"₹{row['Latest NAV (₹)']:,.4f}",
+                        delta=f"As of {row['Last Updated']}",
+                        delta_color="off",
+                    )
+
+                st.markdown("---")
+                chart_choice = st.selectbox("View NAV History For:", list(mf_dfs.keys()), key="mf_chart_pick")
+                fig = px.line(
+                    mf_dfs[chart_choice],
+                    x="Date",
+                    y="NAV",
+                    title=f"{chart_choice} — Historical NAV",
+                    labels={"NAV": "NAV (₹)", "Date": "Date"},
+                )
+                st.plotly_chart(fig, use_container_width=True)
+            else:
+                st.warning("Could not fetch NAV data for the selected mutual funds right now.")
+        else:
+            st.info("Select at least one mutual fund above to see its latest NAV and graph.")
 
 show_footer()
