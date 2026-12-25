@@ -26,70 +26,72 @@ if "top_stocks" not in st.session_state:
     st.session_state["top_stocks"] = []
 if "top_mfs" not in st.session_state:
     st.session_state["top_mfs"] = []
+if "display_mode" not in st.session_state:
+    st.session_state["display_mode"] = "Individual"
 if "view_slide" not in st.session_state:
     st.session_state["view_slide"] = "Top Recommendations"
 
-# --- WATCHLISTS WITH TRUST / RISK LEVELS ---
+# --- WATCHLISTS WITH TRUST / RISK LEVELS & TRUST % ---
 STOCKS_CATALOG = [
     # High Trust (Bluechip / Low Volatility)
-    {"Symbol": "TCS", "Name": "Tata Consultancy Services", "Trust": "High"},
-    {"Symbol": "HDFCBANK", "Name": "HDFC Bank", "Trust": "High"},
-    {"Symbol": "RELIANCE", "Name": "Reliance Industries", "Trust": "High"},
-    {"Symbol": "INFY", "Name": "Infosys", "Trust": "High"},
-    {"Symbol": "HINDUNILVR", "Name": "Hindustan Unilever", "Trust": "High"},
-    {"Symbol": "ITC", "Name": "ITC Limited", "Trust": "High"},
-    {"Symbol": "ICICIBANK", "Name": "ICICI Bank", "Trust": "High"},
-    {"Symbol": "SBIN", "Name": "State Bank of India", "Trust": "High"},
-    {"Symbol": "LT", "Name": "Larsen & Toubro", "Trust": "High"},
-    {"Symbol": "NESTLEIND", "Name": "Nestle India", "Trust": "High"},
+    {"Symbol": "TCS", "Name": "Tata Consultancy Services", "Trust": "High", "Trust %": 94},
+    {"Symbol": "HDFCBANK", "Name": "HDFC Bank", "Trust": "High", "Trust %": 93},
+    {"Symbol": "RELIANCE", "Name": "Reliance Industries", "Trust": "High", "Trust %": 92},
+    {"Symbol": "INFY", "Name": "Infosys", "Trust": "High", "Trust %": 91},
+    {"Symbol": "HINDUNILVR", "Name": "Hindustan Unilever", "Trust": "High", "Trust %": 90},
+    {"Symbol": "ITC", "Name": "ITC Limited", "Trust": "High", "Trust %": 89},
+    {"Symbol": "ICICIBANK", "Name": "ICICI Bank", "Trust": "High", "Trust %": 90},
+    {"Symbol": "SBIN", "Name": "State Bank of India", "Trust": "High", "Trust %": 88},
+    {"Symbol": "LT", "Name": "Larsen & Toubro", "Trust": "High", "Trust %": 89},
+    {"Symbol": "NESTLEIND", "Name": "Nestle India", "Trust": "High", "Trust %": 91},
     # Medium Trust (Growth / Moderate Volatility)
-    {"Symbol": "BHARTIARTL", "Name": "Bharti Airtel", "Trust": "Medium"},
-    {"Symbol": "AXISBANK", "Name": "Axis Bank", "Trust": "Medium"},
-    {"Symbol": "KOTAKBANK", "Name": "Kotak Mahindra Bank", "Trust": "Medium"},
-    {"Symbol": "MARUTI", "Name": "Maruti Suzuki", "Trust": "Medium"},
-    {"Symbol": "SUNPHARMA", "Name": "Sun Pharma", "Trust": "Medium"},
-    {"Symbol": "ASIANPAINT", "Name": "Asian Paints", "Trust": "Medium"},
-    {"Symbol": "HCLTECH", "Name": "HCL Technologies", "Trust": "Medium"},
-    {"Symbol": "TITAN", "Name": "Titan Company", "Trust": "Medium"},
-    {"Symbol": "M&M", "Name": "Mahindra & Mahindra", "Trust": "Medium"},
-    {"Symbol": "BAJFINANCE", "Name": "Bajaj Finance", "Trust": "Medium"},
-    # Low / Aggressive (Higher Volatility & Risk)
-    {"Symbol": "ADANIENT", "Name": "Adani Enterprises", "Trust": "Aggressive"},
-    {"Symbol": "ADANIPORTS", "Name": "Adani Ports", "Trust": "Aggressive"},
-    {"Symbol": "TATAMOTORS", "Name": "Tata Motors", "Trust": "Aggressive"},
-    {"Symbol": "TATASTEEL", "Name": "Tata Steel", "Trust": "Aggressive"},
-    {"Symbol": "JSWSTEEL", "Name": "JSW Steel", "Trust": "Aggressive"},
-    {"Symbol": "TRENT", "Name": "Trent Limited", "Trust": "Aggressive"},
-    {"Symbol": "BEL", "Name": "Bharat Electronics", "Trust": "Aggressive"},
-    {"Symbol": "SHRIRAMFIN", "Name": "Shriram Finance", "Trust": "Aggressive"},
-    {"Symbol": "HINDALCO", "Name": "Hindalco Industries", "Trust": "Aggressive"},
-    {"Symbol": "INDUSINDBK", "Name": "IndusInd Bank", "Trust": "Aggressive"},
+    {"Symbol": "BHARTIARTL", "Name": "Bharti Airtel", "Trust": "Medium", "Trust %": 82},
+    {"Symbol": "AXISBANK", "Name": "Axis Bank", "Trust": "Medium", "Trust %": 80},
+    {"Symbol": "KOTAKBANK", "Name": "Kotak Mahindra Bank", "Trust": "Medium", "Trust %": 81},
+    {"Symbol": "MARUTI", "Name": "Maruti Suzuki", "Trust": "Medium", "Trust %": 83},
+    {"Symbol": "SUNPHARMA", "Name": "Sun Pharma", "Trust": "Medium", "Trust %": 84},
+    {"Symbol": "ASIANPAINT", "Name": "Asian Paints", "Trust": "Medium", "Trust %": 79},
+    {"Symbol": "HCLTECH", "Name": "HCL Technologies", "Trust": "Medium", "Trust %": 82},
+    {"Symbol": "TITAN", "Name": "Titan Company", "Trust": "Medium", "Trust %": 80},
+    {"Symbol": "M&M", "Name": "Mahindra & Mahindra", "Trust": "Medium", "Trust %": 81},
+    {"Symbol": "BAJFINANCE", "Name": "Bajaj Finance", "Trust": "Medium", "Trust %": 78},
+    # Aggressive (Higher Volatility & Risk)
+    {"Symbol": "ADANIENT", "Name": "Adani Enterprises", "Trust": "Aggressive", "Trust %": 62},
+    {"Symbol": "ADANIPORTS", "Name": "Adani Ports", "Trust": "Aggressive", "Trust %": 68},
+    {"Symbol": "TATAMOTORS", "Name": "Tata Motors", "Trust": "Aggressive", "Trust %": 70},
+    {"Symbol": "TATASTEEL", "Name": "Tata Steel", "Trust": "Aggressive", "Trust %": 67},
+    {"Symbol": "JSWSTEEL", "Name": "JSW Steel", "Trust": "Aggressive", "Trust %": 69},
+    {"Symbol": "TRENT", "Name": "Trent Limited", "Trust": "Aggressive", "Trust %": 66},
+    {"Symbol": "BEL", "Name": "Bharat Electronics", "Trust": "Aggressive", "Trust %": 72},
+    {"Symbol": "SHRIRAMFIN", "Name": "Shriram Finance", "Trust": "Aggressive", "Trust %": 68},
+    {"Symbol": "HINDALCO", "Name": "Hindalco Industries", "Trust": "Aggressive", "Trust %": 65},
+    {"Symbol": "INDUSINDBK", "Name": "IndusInd Bank", "Trust": "Aggressive", "Trust %": 64},
 ]
 
 MFS_CATALOG = [
     # High Trust (Index & Large Cap)
-    {"Name": "UTI Nifty 50 Index", "Code": "120716", "Trust": "High"},
-    {"Name": "HDFC Index Nifty 50", "Code": "119063", "Trust": "High"},
-    {"Name": "ICICI Prudential Bluechip", "Code": "120586", "Trust": "High"},
-    {"Name": "SBI Bluechip", "Code": "119598", "Trust": "High"},
-    {"Name": "Mirae Asset Large Cap", "Code": "118825", "Trust": "High"},
-    {"Name": "Nippon India Large Cap", "Code": "118632", "Trust": "High"},
-    {"Name": "HDFC Balanced Advantage", "Code": "118968", "Trust": "High"},
+    {"Name": "UTI Nifty 50 Index", "Code": "120716", "Trust": "High", "Trust %": 95},
+    {"Name": "HDFC Index Nifty 50", "Code": "119063", "Trust": "High", "Trust %": 95},
+    {"Name": "ICICI Prudential Bluechip", "Code": "120586", "Trust": "High", "Trust %": 92},
+    {"Name": "SBI Bluechip", "Code": "119598", "Trust": "High", "Trust %": 91},
+    {"Name": "Mirae Asset Large Cap", "Code": "118825", "Trust": "High", "Trust %": 90},
+    {"Name": "Nippon India Large Cap", "Code": "118632", "Trust": "High", "Trust %": 89},
+    {"Name": "HDFC Balanced Advantage", "Code": "118968", "Trust": "High", "Trust %": 90},
     # Medium Trust (Flexi Cap, Mid Cap & ELSS)
-    {"Name": "Parag Parikh Flexi Cap", "Code": "122639", "Trust": "Medium"},
-    {"Name": "HDFC Flexi Cap", "Code": "118955", "Trust": "Medium"},
-    {"Name": "Kotak Flexi Cap", "Code": "120166", "Trust": "Medium"},
-    {"Name": "HDFC Mid Cap Opportunities", "Code": "118989", "Trust": "Medium"},
-    {"Name": "Kotak Emerging Equity", "Code": "119775", "Trust": "Medium"},
-    {"Name": "Axis Midcap", "Code": "120505", "Trust": "Medium"},
-    {"Name": "SBI Magnum Midcap", "Code": "119716", "Trust": "Medium"},
-    {"Name": "Mirae Asset ELSS Tax Saver", "Code": "135781", "Trust": "Medium"},
+    {"Name": "Parag Parikh Flexi Cap", "Code": "122639", "Trust": "Medium", "Trust %": 85},
+    {"Name": "HDFC Flexi Cap", "Code": "118955", "Trust": "Medium", "Trust %": 83},
+    {"Name": "Kotak Flexi Cap", "Code": "120166", "Trust": "Medium", "Trust %": 82},
+    {"Name": "HDFC Mid Cap Opportunities", "Code": "118989", "Trust": "Medium", "Trust %": 81},
+    {"Name": "Kotak Emerging Equity", "Code": "119775", "Trust": "Medium", "Trust %": 80},
+    {"Name": "Axis Midcap", "Code": "120505", "Trust": "Medium", "Trust %": 79},
+    {"Name": "SBI Magnum Midcap", "Code": "119716", "Trust": "Medium", "Trust %": 78},
+    {"Name": "Mirae Asset ELSS Tax Saver", "Code": "135781", "Trust": "Medium", "Trust %": 82},
     # Aggressive (Small Cap & Quant)
-    {"Name": "Quant Active", "Code": "120823", "Trust": "Aggressive"},
-    {"Name": "Nippon India Small Cap", "Code": "118778", "Trust": "Aggressive"},
-    {"Name": "SBI Small Cap", "Code": "125497", "Trust": "Aggressive"},
-    {"Name": "HDFC Small Cap", "Code": "130503", "Trust": "Aggressive"},
-    {"Name": "Quant Small Cap", "Code": "120828", "Trust": "Aggressive"},
+    {"Name": "Quant Active", "Code": "120823", "Trust": "Aggressive", "Trust %": 66},
+    {"Name": "Nippon India Small Cap", "Code": "118778", "Trust": "Aggressive", "Trust %": 71},
+    {"Name": "SBI Small Cap", "Code": "125497", "Trust": "Aggressive", "Trust %": 70},
+    {"Name": "HDFC Small Cap", "Code": "130503", "Trust": "Aggressive", "Trust %": 69},
+    {"Name": "Quant Small Cap", "Code": "120828", "Trust": "Aggressive", "Trust %": 64},
 ]
 
 
@@ -144,7 +146,7 @@ def show_footer():
     )
 
 
-# --- LIVE STOCK DATA (LAST 1 WEEK & 1 YEAR) ---
+# --- LIVE STOCK DATA (LAST 1 WEEK) ---
 @st.cache_data(ttl=1800)  # Refreshes every 30 mins
 def fetch_stock_week(ticker: str):
     """Fetches recent daily prices (last ~1 week of trading days) for an NSE ticker."""
@@ -159,7 +161,6 @@ def fetch_stock_week(ticker: str):
         df = df.reset_index()
         df["Date"] = pd.to_datetime(df["Date"])
         df = df.sort_values("Date")
-        # Keep the latest 7 trading rows (~1 week)
         week_df = df.tail(7).copy()
         latest_price = round(float(week_df["Close"].iloc[-1]), 2)
         prev_price = round(float(week_df["Close"].iloc[-2]), 2) if len(week_df) > 1 else latest_price
@@ -239,7 +240,7 @@ if not st.session_state["logged_in"]:
 
 
 # =========================================================
-# SIDEBAR (USER STATUS & LOGOUT)
+# SIDEBAR (USER STATUS & NAVIGATION FLOW)
 # =========================================================
 with st.sidebar:
     st.success(f"Welcome, **{st.session_state['visitor_name']}**!")
@@ -295,8 +296,17 @@ if st.session_state["view_slide"] == "Top Recommendations":
             ],
         )
 
+    # --- NEW: ASK MIXED OR INDIVIDUAL BEFORE ANALYSE ---
+    display_mode = st.radio(
+        "How would you like the top list displayed?",
+        ["Individual", "Mixed"],
+        horizontal=True,
+        help="Individual shows separate tables for Stocks and Mutual Funds. Mixed combines them into one ranked table.",
+    )
+
     if st.button("🔍 Analyse", type="primary", use_container_width=True):
         st.session_state["analyzed"] = True
+        st.session_state["display_mode"] = display_mode
         if choice in ("Stocks", "Both"):
             st.session_state["top_stocks"] = filter_by_trust(STOCKS_CATALOG, trust_level, num_companies)
         else:
@@ -307,24 +317,80 @@ if st.session_state["view_slide"] == "Top Recommendations":
         else:
             st.session_state["top_mfs"] = []
 
-    # --- DISPLAY TOP LISTED COMPANIES / FUNDS AFTER ANALYSE ---
+    # --- DISPLAY TOP LISTED COMPANIES / FUNDS WITH TRUST %, CURRENT PRICE & RETURNS ---
     if st.session_state["analyzed"]:
         st.markdown("---")
         st.subheader("🏆 Top Listed Recommendations Based on Your Choices")
 
-        if st.session_state["top_stocks"]:
-            st.markdown("#### Recommended Stocks (NSE)")
-            stocks_df = pd.DataFrame(st.session_state["top_stocks"]).reset_index(drop=True)
-            stocks_df.index = stocks_df.index + 1
-            stocks_df.index.name = "Rank"
-            st.dataframe(stocks_df, use_container_width=True)
+        enriched_stocks = []
+        enriched_mfs = []
 
-        if st.session_state["top_mfs"]:
-            st.markdown("#### Recommended Mutual Funds (AMFI Direct Growth)")
-            mfs_df = pd.DataFrame(st.session_state["top_mfs"]).reset_index(drop=True)
-            mfs_df.index = mfs_df.index + 1
-            mfs_df.index.name = "Rank"
-            st.dataframe(mfs_df, use_container_width=True)
+        with st.spinner("Fetching live current day prices and returns..."):
+            for item in st.session_state["top_stocks"]:
+                sym = item["Symbol"]
+                week_df, latest, prev, week_start = fetch_stock_week(f"{sym}.NS")
+                if latest is not None and prev:
+                    day_ret = round(((latest - prev) / prev) * 100, 2)
+                    price_display = f"₹{latest:,.2f}"
+                    ret_display = f"{day_ret:+.2f}%"
+                else:
+                    price_display = "N/A"
+                    ret_display = "N/A"
+
+                enriched_stocks.append({
+                    "Type": "Stock (NSE)",
+                    "Code / Symbol": sym,
+                    "Company / Fund Name": item["Name"],
+                    "Trust Level": item["Trust"],
+                    "Trust %": f"{item['Trust %']}%",
+                    "Current Day Price": price_display,
+                    "Returns (%)": ret_display,
+                    "_sort_trust": item["Trust %"],
+                })
+
+            for item in st.session_state["top_mfs"]:
+                code = item["Code"]
+                quote, week_df, latest, prev, week_start = fetch_mf_week(code)
+                if latest is not None and prev:
+                    day_ret = round(((latest - prev) / prev) * 100, 2)
+                    price_display = f"₹{latest:,.4f}"
+                    ret_display = f"{day_ret:+.2f}%"
+                else:
+                    price_display = "N/A"
+                    ret_display = "N/A"
+
+                enriched_mfs.append({
+                    "Type": "Mutual Fund",
+                    "Code / Symbol": code,
+                    "Company / Fund Name": item["Name"],
+                    "Trust Level": item["Trust"],
+                    "Trust %": f"{item['Trust %']}%",
+                    "Current Day Price": price_display,
+                    "Returns (%)": ret_display,
+                    "_sort_trust": item["Trust %"],
+                })
+
+        if st.session_state["display_mode"] == "Mixed" and (enriched_stocks or enriched_mfs):
+            st.markdown("#### Combined Top List (Mixed)")
+            mixed_df = pd.DataFrame(enriched_stocks + enriched_mfs)
+            mixed_df = mixed_df.sort_values("_sort_trust", ascending=False).drop(columns=["_sort_trust"]).reset_index(drop=True)
+            mixed_df.index = mixed_df.index + 1
+            mixed_df.index.name = "Rank"
+            st.dataframe(mixed_df, use_container_width=True)
+        else:
+            if enriched_stocks:
+                st.markdown("#### Recommended Stocks (NSE)")
+                stocks_df = pd.DataFrame(enriched_stocks).drop(columns=["_sort_trust"]).reset_index(drop=True)
+                stocks_df.index = stocks_df.index + 1
+                stocks_df.index.name = "Rank"
+                st.dataframe(stocks_df, use_container_width=True)
+
+            if enriched_mfs:
+                st.markdown("#### Recommended Mutual Funds (AMFI Direct Growth)")
+                mfs_df = pd.DataFrame(enriched_mfs).drop(columns=["_sort_trust"]).reset_index(drop=True)
+                mfs_df.index = mfs_df.index + 1
+                mfs_df.index.name = "Rank"
+                st.dataframe(mfs_df, use_container_width=True)
 
         st.markdown("")
         if st.button("➡️ Next: View Current Prices & Last 1-Week Graph", type="primary"):
@@ -365,6 +431,7 @@ else:
                     price_rows.append({
                         "Symbol": sym,
                         "Company": item["Name"],
+                        "Trust %": f"{item['Trust %']}%",
                         "Current Price (₹)": latest,
                         "Day Change (₹)": day_chg,
                         "Day Change (%)": f"{day_pct:+.2f}%",
@@ -418,6 +485,7 @@ else:
                     mf_rows.append({
                         "Mutual Fund": name,
                         "Scheme Code": code,
+                        "Trust %": f"{item['Trust %']}%",
                         "Current NAV (₹)": latest,
                         "1-Week Change (₹)": wk_chg,
                         "1-Week Change (%)": f"{wk_pct:+.2f}%",
