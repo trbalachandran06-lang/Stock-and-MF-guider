@@ -148,15 +148,14 @@ def save_visitor(name: str, occupation: str, email: str, contact: str) -> bool:
         return False
 
 
-# --- FRONT PAGE & GLOBAL FOOTER (ORIGINAL BRANDING) ---
+# --- FRONT PAGE & GLOBAL FOOTER ---
 def show_footer():
     st.markdown("---")
     st.markdown(
         """
         <div style="text-align: center; color: #6c757d; font-size: 0.9rem; padding: 8px 0;">
-            <b>Created and Designed by:</b> T R Balachandran (B.Com FinTech &amp; AI)<br>
-            <b>For any issues or feedback:</b> Contact via GitHub (<code>Stock-and-MF-guider</code>) or your registered email.<br>
-            <small>Live data powered by Yahoo Finance (NSE) &amp; AMFI (<code>mftool</code>). For educational and informational purposes only.</small>
+            <b>Created and Designed by: T R Balachandran</b><br>
+            <b>For any issues or feedback:</b> <a href="mailto:trbalachandran06@gmail.com">trbalachandran06@gmail.com</a>
         </div>
         """,
         unsafe_allow_html=True,
@@ -226,7 +225,7 @@ def filter_by_trust(catalog: list, trust_level: str, count: int) -> list:
 
 
 # =========================================================
-# STEP 1: ORIGINAL FRONT PAGE & VISITOR LOGIN GATE
+# STEP 1: FRONT PAGE & VISITOR LOGIN GATE
 # =========================================================
 if not st.session_state["logged_in"]:
     st.markdown(
@@ -236,9 +235,11 @@ if not st.session_state["logged_in"]:
             <p style="font-size: 1.05rem; color: #555;">
                 Your smart guide to Indian NSE Stocks &amp; AMFI Mutual Funds with live prices, trust scoring, and budget splitting.
             </p>
-            <p style="font-size: 0.95rem;">
-                <b>Created and Designed by:</b> T R Balachandran &nbsp;|&nbsp;
-                <b>For any issues:</b> Reach out via the repository issues page or email.
+            <div style="display: inline-block; background-color: #fff3cd; color: #664d03; padding: 8px 18px; border-radius: 8px; border: 1px solid #ffecb5; font-size: 1rem; margin: 6px 0;">
+                <b>⭐ Created and Designed by T R Balachandran</b>
+            </div>
+            <p style="font-size: 0.95rem; margin-top: 8px;">
+                <b>For any issues or feedback:</b> <a href="mailto:trbalachandran06@gmail.com">trbalachandran06@gmail.com</a>
             </p>
         </div>
         """,
