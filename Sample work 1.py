@@ -95,9 +95,18 @@ MFS_CATALOG = [
 ]
 
 
-# --- GOOGLE SHEETS VISITOR LOGGER (IST) ---
+# --- SAFE TRUST % FORMATTER ---
+def format_trust(item: dict) -> tuple[str, int]:
+    """Safely extracts Trust % even if missing from older session state."""
+    val = item.get("Trust %")
+    if isinstance(val, (int, float)):
+        return f"{val}%", int(val)
+    return "N/A", 0
+
+
+# --- GOOGLE SHEETS VISITOR LOGGER (IST, 12-HOUR AM/PM) ---
 def save_visitor(name: str, occupation: str, email: str, contact: str) -> bool:
-    """Saves visitor details to Google Sheets without duplicates, using IST."""
+    """Saves visitor details to Google Sheets without duplicates, using IST 12-hour format."""
     try:
         scopes = ["https://www.googleapis.com/auth/spreadsheets"]
         creds = Credentials.from_service_account_info(
@@ -107,7 +116,7 @@ def save_visitor(name: str, occupation: str, email: str, contact: str) -> bool:
         sheet = client.open_by_key(st.secrets["sheet_id"]).sheet1
 
         ist = timezone(timedelta(hours=5, minutes=30))
-        now_str = datetime.now(ist).strftime("%Y-%m-%d %H:%M:%S")
+        now_str = datetime.now(ist).strftime("%Y-%m-%d %I:%M:%S %p")
 
         clean_name = name.strip()
         clean_occ = occupation.strip()
@@ -202,8 +211,8 @@ def filter_by_trust(catalog: list, trust_level: str, count: int) -> list:
     else:
         tier = "Aggressive"
 
-    primary = [item for item in catalog if item["Trust"] == tier]
-    others = [item for item in catalog if item["Trust"] != tier]
+    primary = [item for item in catalog if item.get("Trust") == tier]
+    others = [item for item in catalog if item.get("Trust") != tier]
     combined = primary + others
     return combined[:count]
 
@@ -261,6 +270,8 @@ with st.sidebar:
         st.session_state["logged_in"] = False
         st.session_state["visitor_name"] = ""
         st.session_state["analyzed"] = False
+        st.session_state["top_stocks"] = []
+        st.session_state["top_mfs"] = []
         st.rerun()
 
 
@@ -296,7 +307,6 @@ if st.session_state["view_slide"] == "Top Recommendations":
             ],
         )
 
-    # --- NEW: ASK MIXED OR INDIVIDUAL BEFORE ANALYSE ---
     display_mode = st.radio(
         "How would you like the top list displayed?",
         ["Individual", "Mixed"],
@@ -317,7 +327,7 @@ if st.session_state["view_slide"] == "Top Recommendations":
         else:
             st.session_state["top_mfs"] = []
 
-    # --- DISPLAY TOP LISTED COMPANIES / FUNDS WITH TRUST %, CURRENT PRICE & RETURNS ---
+    # --- DISPLAY TOP LISTED COMPANIES / FUNDS ---
     if st.session_state["analyzed"]:
         st.markdown("---")
         st.subheader("🏆 Top Listed Recommendations Based on Your Choices")
@@ -328,6 +338,7 @@ if st.session_state["view_slide"] == "Top Recommendations":
         with st.spinner("Fetching live current day prices and returns..."):
             for item in st.session_state["top_stocks"]:
                 sym = item["Symbol"]
+                trust_str, trust_num = format_trust(item)
                 week_df, latest, prev, week_start = fetch_stock_week(f"{sym}.NS")
                 if latest is not None and prev:
                     day_ret = round(((latest - prev) / prev) * 100, 2)
@@ -340,16 +351,17 @@ if st.session_state["view_slide"] == "Top Recommendations":
                 enriched_stocks.append({
                     "Type": "Stock (NSE)",
                     "Code / Symbol": sym,
-                    "Company / Fund Name": item["Name"],
-                    "Trust Level": item["Trust"],
-                    "Trust %": f"{item['Trust %']}%",
+                    "Company / Fund Name": item.get("Name", sym),
+                    "Trust Level": item.get("Trust", "N/A"),
+                    "Trust %": trust_str,
                     "Current Day Price": price_display,
                     "Returns (%)": ret_display,
-                    "_sort_trust": item["Trust %"],
+                    "_sort_trust": trust_num,
                 })
 
             for item in st.session_state["top_mfs"]:
                 code = item["Code"]
+                trust_str, trust_num = format_trust(item)
                 quote, week_df, latest, prev, week_start = fetch_mf_week(code)
                 if latest is not None and prev:
                     day_ret = round(((latest - prev) / prev) * 100, 2)
@@ -362,18 +374,22 @@ if st.session_state["view_slide"] == "Top Recommendations":
                 enriched_mfs.append({
                     "Type": "Mutual Fund",
                     "Code / Symbol": code,
-                    "Company / Fund Name": item["Name"],
-                    "Trust Level": item["Trust"],
-                    "Trust %": f"{item['Trust %']}%",
+                    "Company / Fund Name": item.get("Name", code),
+                    "Trust Level": item.get("Trust", "N/A"),
+                    "Trust %": trust_str,
                     "Current Day Price": price_display,
                     "Returns (%)": ret_display,
-                    "_sort_trust": item["Trust %"],
+                    "_sort_trust": trust_num,
                 })
 
         if st.session_state["display_mode"] == "Mixed" and (enriched_stocks or enriched_mfs):
             st.markdown("#### Combined Top List (Mixed)")
             mixed_df = pd.DataFrame(enriched_stocks + enriched_mfs)
-            mixed_df = mixed_df.sort_values("_sort_trust", ascending=False).drop(columns=["_sort_trust"]).reset_index(drop=True)
+            mixed_df = (
+                mixed_df.sort_values("_sort_trust", ascending=False)
+                .drop(columns=["_sort_trust"])
+                .reset_index(drop=True)
+            )
             mixed_df.index = mixed_df.index + 1
             mixed_df.index.name = "Rank"
             st.dataframe(mixed_df, use_container_width=True)
@@ -419,6 +435,7 @@ else:
         with st.spinner("Fetching live prices and last 1-week data for your recommended stocks..."):
             for item in st.session_state["top_stocks"]:
                 sym = item["Symbol"]
+                trust_str, _ = format_trust(item)
                 ticker = f"{sym}.NS"
                 week_df, latest, prev, week_start = fetch_stock_week(ticker)
                 if not week_df.empty and latest is not None:
@@ -430,8 +447,8 @@ else:
 
                     price_rows.append({
                         "Symbol": sym,
-                        "Company": item["Name"],
-                        "Trust %": f"{item['Trust %']}%",
+                        "Company": item.get("Name", sym),
+                        "Trust %": trust_str,
                         "Current Price (₹)": latest,
                         "Day Change (₹)": day_chg,
                         "Day Change (%)": f"{day_pct:+.2f}%",
@@ -474,8 +491,9 @@ else:
 
         with st.spinner("Fetching live NAVs and last 1-week data for your recommended mutual funds..."):
             for item in st.session_state["top_mfs"]:
-                name = item["Name"]
+                name = item.get("Name", item["Code"])
                 code = item["Code"]
+                trust_str, _ = format_trust(item)
                 quote, week_df, latest, prev, week_start = fetch_mf_week(code)
                 if not week_df.empty and latest is not None:
                     wk_chg = round(latest - week_start, 4)
@@ -485,7 +503,7 @@ else:
                     mf_rows.append({
                         "Mutual Fund": name,
                         "Scheme Code": code,
-                        "Trust %": f"{item['Trust %']}%",
+                        "Trust %": trust_str,
                         "Current NAV (₹)": latest,
                         "1-Week Change (₹)": wk_chg,
                         "1-Week Change (%)": f"{wk_pct:+.2f}%",
