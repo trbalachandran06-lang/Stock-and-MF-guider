@@ -148,12 +148,18 @@ def save_visitor(name: str, occupation: str, email: str, contact: str) -> bool:
         return False
 
 
-# --- FOOTER HELPER ---
+# --- FRONT PAGE & GLOBAL FOOTER (ORIGINAL BRANDING) ---
 def show_footer():
     st.markdown("---")
-    st.caption(
-        "Stock & Mutual Fund Guider • Live prices powered by Yahoo Finance (NSE) & AMFI (`mftool`). "
-        "For educational and informational purposes only."
+    st.markdown(
+        """
+        <div style="text-align: center; color: #6c757d; font-size: 0.9rem; padding: 8px 0;">
+            <b>Created and Designed by:</b> T R Balachandran (B.Com FinTech &amp; AI)<br>
+            <b>For any issues or feedback:</b> Contact via GitHub (<code>Stock-and-MF-guider</code>) or your registered email.<br>
+            <small>Live data powered by Yahoo Finance (NSE) &amp; AMFI (<code>mftool</code>). For educational and informational purposes only.</small>
+        </div>
+        """,
+        unsafe_allow_html=True,
     )
 
 
@@ -220,18 +226,33 @@ def filter_by_trust(catalog: list, trust_level: str, count: int) -> list:
 
 
 # =========================================================
-# STEP 1: VISITOR LOGIN GATE
+# STEP 1: ORIGINAL FRONT PAGE & VISITOR LOGIN GATE
 # =========================================================
 if not st.session_state["logged_in"]:
-    st.title("📈 Stock & Mutual Fund Guider")
-    st.write("Please enter your details below to access the advisor dashboard.")
+    st.markdown(
+        """
+        <div style="text-align: center; padding: 12px 0;">
+            <h1>📈 Stock &amp; Mutual Fund Guider</h1>
+            <p style="font-size: 1.05rem; color: #555;">
+                Your smart guide to Indian NSE Stocks &amp; AMFI Mutual Funds with live prices, trust scoring, and budget splitting.
+            </p>
+            <p style="font-size: 0.95rem;">
+                <b>Created and Designed by:</b> T R Balachandran &nbsp;|&nbsp;
+                <b>For any issues:</b> Reach out via the repository issues page or email.
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    st.markdown("---")
+    st.write("Please enter your details below to access the live advisor dashboard.")
 
     with st.form("visitor_login_form"):
         v_name = st.text_input("Full Name")
         v_occupation = st.text_input("Occupation (e.g., Student, Investor, Working Professional)")
         v_email = st.text_input("Email Address")
         v_contact = st.text_input("Contact Number")
-        submitted = st.form_submit_button("Enter Dashboard")
+        submitted = st.form_submit_button("Enter Dashboard", type="primary")
 
         if submitted:
             if not all([v_name.strip(), v_occupation.strip(), v_email.strip(), v_contact.strip()]):
@@ -324,7 +345,7 @@ if st.session_state["view_slide"] == "Top Recommendations":
                 min_value=100.0,
                 value=float(st.session_state["budget"]),
                 step=500.0,
-                help="We will split this budget across your mixed list weighted by Trust %.",
+                help="Splits this budget across your mixed list weighted by Trust %.",
             )
         else:
             budget = st.session_state["budget"]
@@ -403,7 +424,6 @@ if st.session_state["view_slide"] == "Top Recommendations":
             mixed_df = pd.DataFrame(enriched_stocks + enriched_mfs)
             mixed_df = mixed_df.sort_values("_sort_trust", ascending=False).reset_index(drop=True)
 
-            # Split budget proportionally by Trust % score (fallback to equal split if sum is 0)
             total_trust = mixed_df["_sort_trust"].sum()
             total_budget = float(st.session_state["budget"])
             if total_trust > 0:
