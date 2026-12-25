@@ -28,6 +28,8 @@ if "top_mfs" not in st.session_state:
     st.session_state["top_mfs"] = []
 if "display_mode" not in st.session_state:
     st.session_state["display_mode"] = "Individual"
+if "budget" not in st.session_state:
+    st.session_state["budget"] = 10000.0
 if "view_slide" not in st.session_state:
     st.session_state["view_slide"] = "Top Recommendations"
 
@@ -307,16 +309,30 @@ if st.session_state["view_slide"] == "Top Recommendations":
             ],
         )
 
-    display_mode = st.radio(
-        "How would you like the top list displayed?",
-        ["Individual", "Mixed"],
-        horizontal=True,
-        help="Individual shows separate tables for Stocks and Mutual Funds. Mixed combines them into one ranked table.",
-    )
+    display_col, budget_col = st.columns(2)
+    with display_col:
+        display_mode = st.radio(
+            "How would you like the top list displayed?",
+            ["Individual", "Mixed"],
+            horizontal=True,
+            help="Individual shows separate tables for Stocks and Mutual Funds. Mixed combines them and splits your budget.",
+        )
+    with budget_col:
+        if display_mode == "Mixed":
+            budget = st.number_input(
+                "Enter Your Total Investment Budget (₹)",
+                min_value=100.0,
+                value=float(st.session_state["budget"]),
+                step=500.0,
+                help="We will split this budget across your mixed list weighted by Trust %.",
+            )
+        else:
+            budget = st.session_state["budget"]
 
     if st.button("🔍 Analyse", type="primary", use_container_width=True):
         st.session_state["analyzed"] = True
         st.session_state["display_mode"] = display_mode
+        st.session_state["budget"] = budget
         if choice in ("Stocks", "Both"):
             st.session_state["top_stocks"] = filter_by_trust(STOCKS_CATALOG, trust_level, num_companies)
         else:
@@ -383,15 +399,29 @@ if st.session_state["view_slide"] == "Top Recommendations":
                 })
 
         if st.session_state["display_mode"] == "Mixed" and (enriched_stocks or enriched_mfs):
-            st.markdown("#### Combined Top List (Mixed)")
+            st.markdown("#### Combined Top List (Mixed) with Budget Split")
             mixed_df = pd.DataFrame(enriched_stocks + enriched_mfs)
-            mixed_df = (
-                mixed_df.sort_values("_sort_trust", ascending=False)
-                .drop(columns=["_sort_trust"])
-                .reset_index(drop=True)
-            )
+            mixed_df = mixed_df.sort_values("_sort_trust", ascending=False).reset_index(drop=True)
+
+            # Split budget proportionally by Trust % score (fallback to equal split if sum is 0)
+            total_trust = mixed_df["_sort_trust"].sum()
+            total_budget = float(st.session_state["budget"])
+            if total_trust > 0:
+                weights = mixed_df["_sort_trust"] / total_trust
+            else:
+                weights = 1.0 / len(mixed_df)
+
+            mixed_df["Allocation (%)"] = (weights * 100).round(2).map(lambda x: f"{x:.2f}%")
+            mixed_df["Suggested Investment (₹)"] = (weights * total_budget).round(2).map(lambda x: f"₹{x:,.2f}")
+
+            mixed_df = mixed_df.drop(columns=["_sort_trust"])
             mixed_df.index = mixed_df.index + 1
             mixed_df.index.name = "Rank"
+
+            st.caption(
+                f"Total Budget: **₹{total_budget:,.2f}** — Split proportionally by **Trust %** "
+                "to allocate more toward higher-trust picks while diversifying across your list."
+            )
             st.dataframe(mixed_df, use_container_width=True)
         else:
             if enriched_stocks:
