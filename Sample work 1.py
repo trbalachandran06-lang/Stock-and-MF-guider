@@ -20,43 +20,77 @@ if "logged_in" not in st.session_state:
     st.session_state["logged_in"] = False
 if "visitor_name" not in st.session_state:
     st.session_state["visitor_name"] = ""
+if "analyzed" not in st.session_state:
+    st.session_state["analyzed"] = False
+if "top_stocks" not in st.session_state:
+    st.session_state["top_stocks"] = []
+if "top_mfs" not in st.session_state:
+    st.session_state["top_mfs"] = []
+if "view_slide" not in st.session_state:
+    st.session_state["view_slide"] = "Top Recommendations"
 
-# --- BUILT-IN WATCHLISTS ---
-NIFTY_50 = [
-    "ADANIENT", "ADANIPORTS", "APOLLOHOSP", "ASIANPAINT", "AXISBANK",
-    "BAJAJ-AUTO", "BAJFINANCE", "BAJAJFINSV", "BEL", "BPCL",
-    "BHARTIARTL", "BRITANNIA", "CIPLA", "COALINDIA", "DRREDDY",
-    "EICHERMOT", "GRASIM", "HCLTECH", "HDFCBANK", "HDFCLIFE",
-    "HEROMOTOCO", "HINDALCO", "HINDUNILVR", "ICICIBANK", "INDUSINDBK",
-    "INFY", "ITC", "JSWSTEEL", "KOTAKBANK", "LT",
-    "M&M", "MARUTI", "NESTLEIND", "NTPC", "ONGC",
-    "POWERGRID", "RELIANCE", "SBILIFE", "SHRIRAMFIN", "SBIN",
-    "SUNPHARMA", "TCS", "TATACONSUM", "TATAMOTORS", "TATASTEEL",
-    "TECHM", "TITAN", "TRENT", "ULTRACEMCO", "WIPRO",
+# --- WATCHLISTS WITH TRUST / RISK LEVELS ---
+STOCKS_CATALOG = [
+    # High Trust (Bluechip / Low Volatility)
+    {"Symbol": "TCS", "Name": "Tata Consultancy Services", "Trust": "High"},
+    {"Symbol": "HDFCBANK", "Name": "HDFC Bank", "Trust": "High"},
+    {"Symbol": "RELIANCE", "Name": "Reliance Industries", "Trust": "High"},
+    {"Symbol": "INFY", "Name": "Infosys", "Trust": "High"},
+    {"Symbol": "HINDUNILVR", "Name": "Hindustan Unilever", "Trust": "High"},
+    {"Symbol": "ITC", "Name": "ITC Limited", "Trust": "High"},
+    {"Symbol": "ICICIBANK", "Name": "ICICI Bank", "Trust": "High"},
+    {"Symbol": "SBIN", "Name": "State Bank of India", "Trust": "High"},
+    {"Symbol": "LT", "Name": "Larsen & Toubro", "Trust": "High"},
+    {"Symbol": "NESTLEIND", "Name": "Nestle India", "Trust": "High"},
+    # Medium Trust (Growth / Moderate Volatility)
+    {"Symbol": "BHARTIARTL", "Name": "Bharti Airtel", "Trust": "Medium"},
+    {"Symbol": "AXISBANK", "Name": "Axis Bank", "Trust": "Medium"},
+    {"Symbol": "KOTAKBANK", "Name": "Kotak Mahindra Bank", "Trust": "Medium"},
+    {"Symbol": "MARUTI", "Name": "Maruti Suzuki", "Trust": "Medium"},
+    {"Symbol": "SUNPHARMA", "Name": "Sun Pharma", "Trust": "Medium"},
+    {"Symbol": "ASIANPAINT", "Name": "Asian Paints", "Trust": "Medium"},
+    {"Symbol": "HCLTECH", "Name": "HCL Technologies", "Trust": "Medium"},
+    {"Symbol": "TITAN", "Name": "Titan Company", "Trust": "Medium"},
+    {"Symbol": "M&M", "Name": "Mahindra & Mahindra", "Trust": "Medium"},
+    {"Symbol": "BAJFINANCE", "Name": "Bajaj Finance", "Trust": "Medium"},
+    # Low / Aggressive (Higher Volatility & Risk)
+    {"Symbol": "ADANIENT", "Name": "Adani Enterprises", "Trust": "Aggressive"},
+    {"Symbol": "ADANIPORTS", "Name": "Adani Ports", "Trust": "Aggressive"},
+    {"Symbol": "TATAMOTORS", "Name": "Tata Motors", "Trust": "Aggressive"},
+    {"Symbol": "TATASTEEL", "Name": "Tata Steel", "Trust": "Aggressive"},
+    {"Symbol": "JSWSTEEL", "Name": "JSW Steel", "Trust": "Aggressive"},
+    {"Symbol": "TRENT", "Name": "Trent Limited", "Trust": "Aggressive"},
+    {"Symbol": "BEL", "Name": "Bharat Electronics", "Trust": "Aggressive"},
+    {"Symbol": "SHRIRAMFIN", "Name": "Shriram Finance", "Trust": "Aggressive"},
+    {"Symbol": "HINDALCO", "Name": "Hindalco Industries", "Trust": "Aggressive"},
+    {"Symbol": "INDUSINDBK", "Name": "IndusInd Bank", "Trust": "Aggressive"},
 ]
 
-MUTUAL_FUNDS = {
-    "UTI Nifty 50 Index": "120716",
-    "HDFC Index Nifty 50": "119063",
-    "ICICI Prudential Bluechip": "120586",
-    "SBI Bluechip": "119598",
-    "Mirae Asset Large Cap": "118825",
-    "Nippon India Large Cap": "118632",
-    "Parag Parikh Flexi Cap": "122639",
-    "HDFC Flexi Cap": "118955",
-    "Kotak Flexi Cap": "120166",
-    "Quant Active": "120823",
-    "HDFC Mid Cap Opportunities": "118989",
-    "Kotak Emerging Equity": "119775",
-    "Axis Midcap": "120505",
-    "SBI Magnum Midcap": "119716",
-    "Nippon India Small Cap": "118778",
-    "SBI Small Cap": "125497",
-    "HDFC Small Cap": "130503",
-    "Quant Small Cap": "120828",
-    "Mirae Asset ELSS Tax Saver": "135781",
-    "HDFC Balanced Advantage": "118968",
-}
+MFS_CATALOG = [
+    # High Trust (Index & Large Cap)
+    {"Name": "UTI Nifty 50 Index", "Code": "120716", "Trust": "High"},
+    {"Name": "HDFC Index Nifty 50", "Code": "119063", "Trust": "High"},
+    {"Name": "ICICI Prudential Bluechip", "Code": "120586", "Trust": "High"},
+    {"Name": "SBI Bluechip", "Code": "119598", "Trust": "High"},
+    {"Name": "Mirae Asset Large Cap", "Code": "118825", "Trust": "High"},
+    {"Name": "Nippon India Large Cap", "Code": "118632", "Trust": "High"},
+    {"Name": "HDFC Balanced Advantage", "Code": "118968", "Trust": "High"},
+    # Medium Trust (Flexi Cap, Mid Cap & ELSS)
+    {"Name": "Parag Parikh Flexi Cap", "Code": "122639", "Trust": "Medium"},
+    {"Name": "HDFC Flexi Cap", "Code": "118955", "Trust": "Medium"},
+    {"Name": "Kotak Flexi Cap", "Code": "120166", "Trust": "Medium"},
+    {"Name": "HDFC Mid Cap Opportunities", "Code": "118989", "Trust": "Medium"},
+    {"Name": "Kotak Emerging Equity", "Code": "119775", "Trust": "Medium"},
+    {"Name": "Axis Midcap", "Code": "120505", "Trust": "Medium"},
+    {"Name": "SBI Magnum Midcap", "Code": "119716", "Trust": "Medium"},
+    {"Name": "Mirae Asset ELSS Tax Saver", "Code": "135781", "Trust": "Medium"},
+    # Aggressive (Small Cap & Quant)
+    {"Name": "Quant Active", "Code": "120823", "Trust": "Aggressive"},
+    {"Name": "Nippon India Small Cap", "Code": "118778", "Trust": "Aggressive"},
+    {"Name": "SBI Small Cap", "Code": "125497", "Trust": "Aggressive"},
+    {"Name": "HDFC Small Cap", "Code": "130503", "Trust": "Aggressive"},
+    {"Name": "Quant Small Cap", "Code": "120828", "Trust": "Aggressive"},
+]
 
 
 # --- GOOGLE SHEETS VISITOR LOGGER (IST) ---
@@ -70,7 +104,6 @@ def save_visitor(name: str, occupation: str, email: str, contact: str) -> bool:
         client = gspread.authorize(creds)
         sheet = client.open_by_key(st.secrets["sheet_id"]).sheet1
 
-        # Indian Standard Time (UTC + 5:30)
         ist = timezone(timedelta(hours=5, minutes=30))
         now_str = datetime.now(ist).strftime("%Y-%m-%d %H:%M:%S")
 
@@ -106,34 +139,39 @@ def save_visitor(name: str, occupation: str, email: str, contact: str) -> bool:
 def show_footer():
     st.markdown("---")
     st.caption(
-        "Stock & Mutual Fund Guider • Live prices powered by Yahoo Finance (NSE/BSE) & AMFI (`mftool`). "
+        "Stock & Mutual Fund Guider • Live prices powered by Yahoo Finance (NSE) & AMFI (`mftool`). "
         "For educational and informational purposes only."
     )
 
 
-# --- LIVE INDIAN STOCK DATA (NSE/BSE) ---
-@st.cache_data(ttl=3600)  # Refreshes every 1 hour
-def fetch_stock_data(ticker: str, period: str = "1y"):
-    """Fetches daily historical prices for an NSE/BSE ticker (e.g., 'TCS.NS')."""
+# --- LIVE STOCK DATA (LAST 1 WEEK & 1 YEAR) ---
+@st.cache_data(ttl=1800)  # Refreshes every 30 mins
+def fetch_stock_week(ticker: str):
+    """Fetches recent daily prices (last ~1 week of trading days) for an NSE ticker."""
     df = yf.download(
         ticker,
-        period=period,
+        period="1mo",
         interval="1d",
         multi_level_index=False,
         progress=False,
     )
     if df is not None and not df.empty:
         df = df.reset_index()
-        latest_price = round(float(df["Close"].iloc[-1]), 2)
-        prev_price = round(float(df["Close"].iloc[-2]), 2) if len(df) > 1 else latest_price
-        return df, latest_price, prev_price
-    return pd.DataFrame(), None, None
+        df["Date"] = pd.to_datetime(df["Date"])
+        df = df.sort_values("Date")
+        # Keep the latest 7 trading rows (~1 week)
+        week_df = df.tail(7).copy()
+        latest_price = round(float(week_df["Close"].iloc[-1]), 2)
+        prev_price = round(float(week_df["Close"].iloc[-2]), 2) if len(week_df) > 1 else latest_price
+        week_start = round(float(week_df["Close"].iloc[0]), 2)
+        return week_df, latest_price, prev_price, week_start
+    return pd.DataFrame(), None, None, None
 
 
-# --- LIVE INDIAN MUTUAL FUND NAV (AMFI) ---
-@st.cache_data(ttl=21600)  # Refreshes every 6 hours (NAV updates once daily)
-def fetch_mf_data(scheme_code: str):
-    """Fetches the latest NAV and daily historical NAV using an AMFI scheme code."""
+# --- LIVE MUTUAL FUND DATA (LAST 1 WEEK) ---
+@st.cache_data(ttl=21600)  # Refreshes every 6 hours
+def fetch_mf_week(scheme_code: str):
+    """Fetches the latest NAV and last ~1 week of daily NAV history."""
     mf = Mftool()
     quote = mf.get_scheme_quote(scheme_code)
     hist_df = mf.get_scheme_historical_nav(scheme_code, as_Dataframe=True)
@@ -146,8 +184,27 @@ def fetch_mf_data(scheme_code: str):
         hist_df["Date"] = pd.to_datetime(hist_df["Date"], format="%d-%m-%Y", errors="coerce")
         hist_df["NAV"] = pd.to_numeric(hist_df["NAV"], errors="coerce")
         hist_df = hist_df.dropna(subset=["Date", "NAV"]).sort_values("Date")
-        return quote, hist_df
-    return None, pd.DataFrame()
+        week_df = hist_df.tail(7).copy()
+        latest_nav = round(float(week_df["NAV"].iloc[-1]), 4)
+        prev_nav = round(float(week_df["NAV"].iloc[-2]), 4) if len(week_df) > 1 else latest_nav
+        week_start = round(float(week_df["NAV"].iloc[0]), 4)
+        return quote, week_df, latest_nav, prev_nav, week_start
+    return None, pd.DataFrame(), None, None, None
+
+
+# --- FILTER & RANK HELPERS ---
+def filter_by_trust(catalog: list, trust_level: str, count: int) -> list:
+    if trust_level == "High (Safe / Bluechip)":
+        tier = "High"
+    elif trust_level == "Medium (Balanced Growth)":
+        tier = "Medium"
+    else:
+        tier = "Aggressive"
+
+    primary = [item for item in catalog if item["Trust"] == tier]
+    others = [item for item in catalog if item["Trust"] != tier]
+    combined = primary + others
+    return combined[:count]
 
 
 # =========================================================
@@ -155,7 +212,7 @@ def fetch_mf_data(scheme_code: str):
 # =========================================================
 if not st.session_state["logged_in"]:
     st.title("📈 Stock & Mutual Fund Guider")
-    st.write("Please enter your details below to access the live dashboard.")
+    st.write("Please enter your details below to access the advisor dashboard.")
 
     with st.form("visitor_login_form"):
         v_name = st.text_input("Full Name")
@@ -182,233 +239,215 @@ if not st.session_state["logged_in"]:
 
 
 # =========================================================
-# STEP 2: MAIN DASHBOARD
+# SIDEBAR (USER STATUS & LOGOUT)
 # =========================================================
 with st.sidebar:
     st.success(f"Welcome, **{st.session_state['visitor_name']}**!")
-    section = st.radio(
-        "Choose Market",
-        [
-            "Stocks (NSE / BSE)",
-            "Mutual Funds (AMFI)",
-            "Live Price Summary & Graphs",
-        ],
-    )
-    if st.button("Log out"):
+    st.markdown("---")
+    st.write("**Navigation Flow**")
+    if st.button("1️⃣ Selection & Top Companies", use_container_width=True):
+        st.session_state["view_slide"] = "Top Recommendations"
+        st.rerun()
+    if st.button(
+        "2️⃣ Live Price & 1-Week Graph",
+        use_container_width=True,
+        disabled=not st.session_state["analyzed"],
+    ):
+        st.session_state["view_slide"] = "Price & 1-Week Graph"
+        st.rerun()
+    st.markdown("---")
+    if st.button("Log out", use_container_width=True):
         st.session_state["logged_in"] = False
         st.session_state["visitor_name"] = ""
+        st.session_state["analyzed"] = False
         st.rerun()
 
-st.title("📊 Live Stock & Mutual Fund Dashboard")
 
-# --- SECTION 1: STOCKS (ORIGINAL ORDER) ---
-if section == "Stocks (NSE / BSE)":
-    st.subheader("Live Indian Stock Tracker")
+# =========================================================
+# STEP 2: USER CHOICES & ANALYSE BUTTON (SLIDE 1)
+# =========================================================
+st.title("📊 Stock & Mutual Fund Guider")
 
-    col1, col2, col3 = st.columns([2, 1, 1])
+if st.session_state["view_slide"] == "Top Recommendations":
+    st.subheader("Step 1: Choose Your Investment Preferences")
+
+    col1, col2, col3 = st.columns(3)
     with col1:
-        symbol = st.text_input(
-            "Enter NSE/BSE Symbol (e.g., TCS, RELIANCE, INFY, HDFCBANK)", value="TCS"
+        choice = st.radio(
+            "What would you like to invest in?",
+            ["Stocks", "Mutual Funds", "Both"],
+            horizontal=True,
         )
     with col2:
-        exchange = st.selectbox("Exchange", ["NSE (.NS)", "BSE (.BO)"])
+        num_companies = st.slider(
+            "Number of Top Companies / Funds",
+            min_value=1,
+            max_value=10,
+            value=5,
+        )
     with col3:
-        period = st.selectbox("Time Period", ["1mo", "3mo", "6mo", "1y", "2y", "5y"], index=3)
+        trust_level = st.selectbox(
+            "Trust / Risk Level",
+            [
+                "High (Safe / Bluechip)",
+                "Medium (Balanced Growth)",
+                "Aggressive (High Risk / Reward)",
+            ],
+        )
 
-    suffix = ".NS" if "NSE" in exchange else ".BO"
-    ticker = f"{symbol.strip().upper()}{suffix}"
-
-    if st.button("Fetch Live Stock Data", type="primary") or symbol:
-        with st.spinner(f"Fetching live data for {ticker}..."):
-            df, latest, prev = fetch_stock_data(ticker, period=period)
-
-        if not df.empty and latest is not None:
-            change = round(latest - prev, 2)
-            pct = round((change / prev) * 100, 2) if prev else 0.0
-
-            m1, m2, m3 = st.columns(3)
-            m1.metric("Latest Close Price", f"₹{latest:,.2f}", f"{change:+.2f} ({pct:+.2f}%)")
-            m2.metric("Period High", f"₹{df['High'].max():,.2f}")
-            m3.metric("Period Low", f"₹{df['Low'].min():,.2f}")
-
-            fig = px.line(
-                df,
-                x="Date",
-                y="Close",
-                title=f"{ticker} Closing Price ({period})",
-                labels={"Close": "Price (₹)", "Date": "Date"},
-            )
-            st.plotly_chart(fig, use_container_width=True)
-
-            with st.expander("View Recent Price Table"):
-                st.dataframe(df.sort_values("Date", ascending=False).head(30), use_container_width=True)
+    if st.button("🔍 Analyse", type="primary", use_container_width=True):
+        st.session_state["analyzed"] = True
+        if choice in ("Stocks", "Both"):
+            st.session_state["top_stocks"] = filter_by_trust(STOCKS_CATALOG, trust_level, num_companies)
         else:
-            st.warning(f"No data found for **{ticker}**. Check the ticker spelling and try again.")
+            st.session_state["top_stocks"] = []
 
-# --- SECTION 2: MUTUAL FUNDS (ORIGINAL ORDER) ---
-elif section == "Mutual Funds (AMFI)":
-    st.subheader("Live Indian Mutual Fund (AMFI) Tracker")
-
-    mf_query = st.text_input(
-        "Enter AMFI Scheme Code (e.g., 120503 for Axis Bluechip, 119551 for SBI Bluechip)",
-        value="120503",
-    )
-
-    if st.button("Fetch Live Mutual Fund Data", type="primary") or mf_query:
-        with st.spinner(f"Fetching NAV history for scheme {mf_query.strip()}..."):
-            quote, hist_df = fetch_mf_data(mf_query.strip())
-
-        if quote and not hist_df.empty:
-            scheme_name = quote.get("scheme_name", f"Scheme {mf_query}")
-            latest_nav = float(quote.get("nav", hist_df["NAV"].iloc[-1]))
-            last_updated = quote.get("last_updated", str(hist_df["Date"].iloc[-1].date()))
-
-            st.markdown(f"### {scheme_name}")
-            m1, m2, m3 = st.columns(3)
-            m1.metric("Latest NAV", f"₹{latest_nav:,.4f}")
-            m2.metric("Last Updated", last_updated)
-            m3.metric("Records Loaded", f"{len(hist_df):,}")
-
-            fig = px.line(
-                hist_df,
-                x="Date",
-                y="NAV",
-                title=f"{scheme_name} — Historical NAV",
-                labels={"NAV": "NAV (₹)", "Date": "Date"},
-            )
-            st.plotly_chart(fig, use_container_width=True)
-
-            with st.expander("View Recent NAV Table"):
-                st.dataframe(
-                    hist_df.sort_values("Date", ascending=False).head(30),
-                    use_container_width=True,
-                )
+        if choice in ("Mutual Funds", "Both"):
+            st.session_state["top_mfs"] = filter_by_trust(MFS_CATALOG, trust_level, num_companies)
         else:
-            st.warning("Could not fetch data for that AMFI scheme code. Double-check the code and try again.")
+            st.session_state["top_mfs"] = []
 
-# --- SECTION 3: EXTRA PAGE — LIVE PRICE SUMMARY & GRAPHS ---
+    # --- DISPLAY TOP LISTED COMPANIES / FUNDS AFTER ANALYSE ---
+    if st.session_state["analyzed"]:
+        st.markdown("---")
+        st.subheader("🏆 Top Listed Recommendations Based on Your Choices")
+
+        if st.session_state["top_stocks"]:
+            st.markdown("#### Recommended Stocks (NSE)")
+            stocks_df = pd.DataFrame(st.session_state["top_stocks"]).reset_index(drop=True)
+            stocks_df.index = stocks_df.index + 1
+            stocks_df.index.name = "Rank"
+            st.dataframe(stocks_df, use_container_width=True)
+
+        if st.session_state["top_mfs"]:
+            st.markdown("#### Recommended Mutual Funds (AMFI Direct Growth)")
+            mfs_df = pd.DataFrame(st.session_state["top_mfs"]).reset_index(drop=True)
+            mfs_df.index = mfs_df.index + 1
+            mfs_df.index.name = "Rank"
+            st.dataframe(mfs_df, use_container_width=True)
+
+        st.markdown("")
+        if st.button("➡️ Next: View Current Prices & Last 1-Week Graph", type="primary"):
+            st.session_state["view_slide"] = "Price & 1-Week Graph"
+            st.rerun()
+
+
+# =========================================================
+# STEP 3: EXTRA SLIDE — CURRENT PRICE & LAST 1-WEEK GRAPH (SLIDE 2)
+# =========================================================
 else:
-    st.subheader("Live Price Summary & Comparison Graphs")
-    tab_stocks, tab_mfs = st.tabs(["Selected Stocks", "Selected Mutual Funds"])
+    st.subheader("Step 2: Current Price Status & Last 1-Week Data")
 
-    # Tab 1: Multiple Nifty 50 Stocks
-    with tab_stocks:
-        col1, col2 = st.columns([3, 1])
-        with col1:
-            selected_stocks = st.multiselect(
-                "Choose one or more Nifty 50 Stocks:",
-                options=NIFTY_50,
-                default=["TCS", "RELIANCE"],
-            )
-        with col2:
-            period = st.selectbox(
-                "Chart Period", ["1mo", "3mo", "6mo", "1y", "2y", "5y"], index=3, key="summary_period"
-            )
+    if st.button("⬅️ Back to Choices & Recommendations"):
+        st.session_state["view_slide"] = "Top Recommendations"
+        st.rerun()
 
-        if selected_stocks:
-            st.markdown("### Prices of Your Selected Stocks")
-            price_rows = []
-            stock_dfs = {}
+    st.markdown("---")
 
-            with st.spinner("Fetching latest prices for your selected stocks..."):
-                for sym in selected_stocks:
-                    ticker = f"{sym}.NS"
-                    df, latest, prev = fetch_stock_data(ticker, period=period)
-                    if not df.empty and latest is not None:
-                        change = round(latest - prev, 2)
-                        pct = round((change / prev) * 100, 2) if prev else 0.0
-                        last_date = pd.to_datetime(df["Date"].iloc[-1]).strftime("%d-%b-%Y")
-                        price_rows.append({
-                            "Stock": sym,
-                            "Ticker": ticker,
-                            "Latest Price (₹)": latest,
-                            "Change (₹)": change,
-                            "Change (%)": f"{pct:+.2f}%",
-                            "Last Updated": last_date,
-                        })
-                        stock_dfs[sym] = df
+    # --- STOCKS: CURRENT PRICE + 1-WEEK GRAPH ---
+    if st.session_state["top_stocks"]:
+        st.markdown("### 📈 Stocks — Current Price & Last 1-Week Trend")
+        price_rows = []
+        stock_week_dfs = {}
 
-            if price_rows:
-                st.dataframe(pd.DataFrame(price_rows), use_container_width=True, hide_index=True)
+        with st.spinner("Fetching live prices and last 1-week data for your recommended stocks..."):
+            for item in st.session_state["top_stocks"]:
+                sym = item["Symbol"]
+                ticker = f"{sym}.NS"
+                week_df, latest, prev, week_start = fetch_stock_week(ticker)
+                if not week_df.empty and latest is not None:
+                    day_chg = round(latest - prev, 2)
+                    day_pct = round((day_chg / prev) * 100, 2) if prev else 0.0
+                    wk_chg = round(latest - week_start, 2)
+                    wk_pct = round((wk_chg / week_start) * 100, 2) if week_start else 0.0
+                    last_date = week_df["Date"].iloc[-1].strftime("%d-%b-%Y")
 
-                cols = st.columns(min(len(price_rows), 4))
-                for i, row in enumerate(price_rows):
-                    cols[i % len(cols)].metric(
-                        label=row["Stock"],
-                        value=f"₹{row['Latest Price (₹)']:,.2f}",
-                        delta=f"{row['Change (₹)']:+.2f} ({row['Change (%)']})",
-                    )
+                    price_rows.append({
+                        "Symbol": sym,
+                        "Company": item["Name"],
+                        "Current Price (₹)": latest,
+                        "Day Change (₹)": day_chg,
+                        "Day Change (%)": f"{day_pct:+.2f}%",
+                        "1-Week Change (%)": f"{wk_pct:+.2f}%",
+                        "As Of": last_date,
+                    })
+                    stock_week_dfs[sym] = week_df
 
-                st.markdown("---")
-                chart_choice = st.selectbox("View Trend Chart For:", list(stock_dfs.keys()), key="stock_chart_pick")
+        if price_rows:
+            st.dataframe(pd.DataFrame(price_rows), use_container_width=True, hide_index=True)
+
+            cols = st.columns(min(len(price_rows), 4))
+            for i, row in enumerate(price_rows):
+                cols[i % len(cols)].metric(
+                    label=row["Symbol"],
+                    value=f"₹{row['Current Price (₹)']:,.2f}",
+                    delta=f"{row['Day Change (₹)']:+.2f} ({row['Day Change (%)']})",
+                )
+
+            st.markdown("#### Last 1-Week Price Graphs")
+            for sym, wdf in stock_week_dfs.items():
                 fig = px.line(
-                    stock_dfs[chart_choice],
+                    wdf,
                     x="Date",
                     y="Close",
-                    title=f"{chart_choice} ({chart_choice}.NS) — Closing Price ({period})",
+                    markers=True,
+                    title=f"{sym} ({sym}.NS) — Last 1 Week Closing Price",
                     labels={"Close": "Price (₹)", "Date": "Date"},
                 )
                 st.plotly_chart(fig, use_container_width=True)
-            else:
-                st.warning("Could not fetch price data for the selected stocks right now.")
         else:
-            st.info("Select at least one stock above to see its latest price and graph.")
+            st.warning("Could not fetch live stock prices right now.")
 
-    # Tab 2: Multiple Mutual Funds
-    with tab_mfs:
-        selected_mfs = st.multiselect(
-            "Choose one or more Mutual Funds:",
-            options=list(MUTUAL_FUNDS.keys()),
-            default=["Parag Parikh Flexi Cap", "UTI Nifty 50 Index"],
-        )
+    # --- MUTUAL FUNDS: CURRENT NAV + 1-WEEK GRAPH ---
+    if st.session_state["top_mfs"]:
+        st.markdown("---")
+        st.markdown("### 💼 Mutual Funds — Current NAV & Last 1-Week Trend")
+        mf_rows = []
+        mf_week_dfs = {}
 
-        if selected_mfs:
-            st.markdown("### Latest NAV of Your Selected Mutual Funds")
-            mf_rows = []
-            mf_dfs = {}
+        with st.spinner("Fetching live NAVs and last 1-week data for your recommended mutual funds..."):
+            for item in st.session_state["top_mfs"]:
+                name = item["Name"]
+                code = item["Code"]
+                quote, week_df, latest, prev, week_start = fetch_mf_week(code)
+                if not week_df.empty and latest is not None:
+                    wk_chg = round(latest - week_start, 4)
+                    wk_pct = round((wk_chg / week_start) * 100, 2) if week_start else 0.0
+                    last_date = week_df["Date"].iloc[-1].strftime("%d-%b-%Y")
 
-            with st.spinner("Fetching latest NAVs for your selected Mutual Funds..."):
-                for mf_name in selected_mfs:
-                    code = MUTUAL_FUNDS[mf_name]
-                    quote, hist_df = fetch_mf_data(code)
-                    if quote and not hist_df.empty:
-                        latest_nav = round(float(quote.get("nav", hist_df["NAV"].iloc[-1])), 4)
-                        last_updated = quote.get(
-                            "last_updated", hist_df["Date"].iloc[-1].strftime("%d-%b-%Y")
-                        )
-                        mf_rows.append({
-                            "Mutual Fund": mf_name,
-                            "Scheme Code": code,
-                            "Latest NAV (₹)": latest_nav,
-                            "Last Updated": last_updated,
-                        })
-                        mf_dfs[mf_name] = hist_df
+                    mf_rows.append({
+                        "Mutual Fund": name,
+                        "Scheme Code": code,
+                        "Current NAV (₹)": latest,
+                        "1-Week Change (₹)": wk_chg,
+                        "1-Week Change (%)": f"{wk_pct:+.2f}%",
+                        "As Of": last_date,
+                    })
+                    mf_week_dfs[name] = week_df
 
-            if mf_rows:
-                st.dataframe(pd.DataFrame(mf_rows), use_container_width=True, hide_index=True)
+        if mf_rows:
+            st.dataframe(pd.DataFrame(mf_rows), use_container_width=True, hide_index=True)
 
-                cols = st.columns(min(len(mf_rows), 4))
-                for i, row in enumerate(mf_rows):
-                    cols[i % len(cols)].metric(
-                        label=row["Mutual Fund"],
-                        value=f"₹{row['Latest NAV (₹)']:,.4f}",
-                        delta=f"As of {row['Last Updated']}",
-                        delta_color="off",
-                    )
+            cols = st.columns(min(len(mf_rows), 4))
+            for i, row in enumerate(mf_rows):
+                cols[i % len(cols)].metric(
+                    label=row["Mutual Fund"],
+                    value=f"₹{row['Current NAV (₹)']:,.4f}",
+                    delta=f"{row['1-Week Change (₹)']:+.4f} ({row['1-Week Change (%)']})",
+                )
 
-                st.markdown("---")
-                chart_choice = st.selectbox("View NAV History For:", list(mf_dfs.keys()), key="mf_chart_pick")
+            st.markdown("#### Last 1-Week NAV Graphs")
+            for name, wdf in mf_week_dfs.items():
                 fig = px.line(
-                    mf_dfs[chart_choice],
+                    wdf,
                     x="Date",
                     y="NAV",
-                    title=f"{chart_choice} — Historical NAV",
+                    markers=True,
+                    title=f"{name} — Last 1 Week NAV",
                     labels={"NAV": "NAV (₹)", "Date": "Date"},
                 )
                 st.plotly_chart(fig, use_container_width=True)
-            else:
-                st.warning("Could not fetch NAV data for the selected mutual funds right now.")
         else:
-            st.info("Select at least one mutual fund above to see its latest NAV and graph.")
+            st.warning("Could not fetch live mutual fund NAVs right now.")
 
 show_footer()
